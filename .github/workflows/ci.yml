@@ -34,7 +34,8 @@ on:
           Package manager cache for actions/setup-node (npm, pnpm, yarn), empty
           for none, or `auto`: npm for npm projects; for pnpm projects, pnpm on
           GitHub-hosted runners and none on self-hosted ones, where the pnpm
-          store stays on the machine.
+          store stays on the machine. Leave pnpm projects at `auto`: an explicit
+          `pnpm` on a self-hosted runner would upload that whole shared store.
         type: string
         default: auto
       install-command:
@@ -60,7 +61,7 @@ on:
         type: string
         default: auto
       quick-command:
-        description: Cheap checks for drafts and docs-only PRs. Runs without installing dependencies. Empty to skip.
+        description: Cheap checks for drafts and docs-only PRs. Runs without installing dependencies, and without pnpm (only node and npm are present). Empty to skip.
         type: string
         default: ""
       next-cache:

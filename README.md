@@ -56,13 +56,13 @@ each job. An input the caller sets is always used as written.
 |---|---|---|
 | `node-version` | `22` | |
 | `postgres` | `false` | Starts PostgreSQL 18 on a dynamic port and exports `DATABASE_URL` |
-| `cache` | `auto` | `actions/setup-node` cache; empty for none. `auto`: `npm` for npm projects; for pnpm projects, `pnpm` on GitHub-hosted runners and none on the netcup runners, where the pnpm store stays on disk between jobs |
+| `cache` | `auto` | `actions/setup-node` cache; empty for none. `auto`: `npm` for npm projects; for pnpm projects, `pnpm` on GitHub-hosted runners and none on the netcup runners, where the pnpm store stays on disk between jobs. Leave pnpm projects at `auto` |
 | `install-command` | `auto` | `npm ci --no-audit --no-fund`, or `pnpm install --frozen-lockfile` |
 | `setup-command` | empty | After install, with the database, e.g. migrations |
 | `typecheck-command` | `auto` | `npm run typecheck` or `pnpm run typecheck`. Empty to skip |
 | `test-command` | `auto` | `npm test` or `pnpm test`. Empty to skip |
 | `build-command` | `auto` | `npm run build` or `pnpm run build`. Empty to skip |
-| `quick-command` | empty | Extra checks for drafts and docs-only PRs, without installing |
+| `quick-command` | empty | Extra checks for drafts and docs-only PRs, without installing. pnpm is not set up at this point; use `node` or `npx` |
 | `next-cache` | `true` | Restores and saves `.next/cache` |
 | `timeout-minutes` | `20` | |
 
