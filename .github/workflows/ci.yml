@@ -182,9 +182,17 @@ jobs:
           if [ -f pnpm-lock.yaml ]; then
             pm=pnpm
             install='pnpm install --frozen-lockfile'
-            # Self-hosted runners keep the pnpm store on disk between jobs, so
-            # a GitHub cache of it would only add an upload and a download.
-            if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then auto_cache=pnpm; else auto_cache=''; fi
+            if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
+              auto_cache=pnpm
+            else
+              # Self-hosted runners keep one pnpm store in the runner's home
+              # folder: packages download once and are hard-linked into each
+              # job. (Left alone, the store would sit in the job's temp folder
+              # next to pnpm and be thrown away.) A GitHub cache of it would
+              # only add an upload and a download.
+              auto_cache=''
+              echo "pnpm_config_store_dir=$HOME/.local/share/pnpm/store" >> "$GITHUB_ENV"
+            fi
           else
             pm=npm
             install='npm ci --no-audit --no-fund'

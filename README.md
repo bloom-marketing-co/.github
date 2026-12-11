@@ -47,8 +47,10 @@ jobs:
 follow that choice, so an npm project and a pnpm project use the same caller.
 For pnpm it installs the version named by `packageManager` in the project's
 `package.json` (with `pnpm/action-setup`, into the job's temp folder: no sudo,
-nothing shared between the runners). An input the caller sets is always used
-as written.
+no pnpm program shared between the runners). On the netcup runners the
+packages themselves live in one store in the runner's home folder
+(`~/.local/share/pnpm/store`), so they download once and are hard-linked into
+each job. An input the caller sets is always used as written.
 
 | Input | Default | |
 |---|---|---|
