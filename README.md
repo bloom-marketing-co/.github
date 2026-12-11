@@ -18,7 +18,7 @@ One command, about five minutes:
 
 | Step | Result |
 |---|---|
-| Repo | `bloom-marketing-co/guest-portal`, private, from [`template-nextjs-prisma`](https://github.com/bloom-marketing-co/template-nextjs-prisma) (Next.js 16, Prisma 7, PostgreSQL 18, Vitest, lefthook) |
+| Repo | `bloom-marketing-co/guest-portal`, private, from [`template-nextjs-prisma`](https://github.com/bloom-marketing-co/template-nextjs-prisma) (Next.js 16, Prisma 7, PostgreSQL 18, Vitest, lefthook, pnpm) |
 | Settings | Squash merge only, auto-merge on, branches deleted after merge, Dependabot security updates, read-only workflow token |
 | Protection | `main` requires `ci / Validate` and `pr / Product outcome`, from GitHub Actions only, admins included |
 | First CI | A bootstrap PR (name and title filled in) runs full CI on the netcup runners and auto-merges when green |
@@ -39,19 +39,27 @@ jobs:
     uses: bloom-marketing-co/.github/.github/workflows/ci.yml@v1
     with:
       postgres: true
-      setup-command: npm run db:migrate && npm run db:check-drift
+      setup-command: pnpm run db:migrate && pnpm run db:check-drift
 ```
+
+**npm or pnpm.** The workflow reads the lockfile the project commits:
+`pnpm-lock.yaml` means pnpm, anything else means npm. Inputs left at `auto`
+follow that choice, so an npm project and a pnpm project use the same caller.
+For pnpm it installs the version named by `packageManager` in the project's
+`package.json` (with `pnpm/action-setup`, into the job's temp folder: no sudo,
+nothing shared between the runners). An input the caller sets is always used
+as written.
 
 | Input | Default | |
 |---|---|---|
 | `node-version` | `22` | |
 | `postgres` | `false` | Starts PostgreSQL 18 on a dynamic port and exports `DATABASE_URL` |
-| `cache` | `npm` | `actions/setup-node` cache; empty for none |
-| `install-command` | `npm ci --no-audit --no-fund` | |
+| `cache` | `auto` | `actions/setup-node` cache; empty for none. `auto`: `npm` for npm projects; for pnpm projects, `pnpm` on GitHub-hosted runners and none on the netcup runners, where the pnpm store stays on disk between jobs |
+| `install-command` | `auto` | `npm ci --no-audit --no-fund`, or `pnpm install --frozen-lockfile` |
 | `setup-command` | empty | After install, with the database, e.g. migrations |
-| `typecheck-command` | `npm run typecheck` | Empty to skip |
-| `test-command` | `npm test` | Empty to skip |
-| `build-command` | `npm run build` | Empty to skip |
+| `typecheck-command` | `auto` | `npm run typecheck` or `pnpm run typecheck`. Empty to skip |
+| `test-command` | `auto` | `npm test` or `pnpm test`. Empty to skip |
+| `build-command` | `auto` | `npm run build` or `pnpm run build`. Empty to skip |
 | `quick-command` | empty | Extra checks for drafts and docs-only PRs, without installing |
 | `next-cache` | `true` | Restores and saves `.next/cache` |
 | `timeout-minutes` | `20` | |

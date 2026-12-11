@@ -12,4 +12,4 @@ jobs:
     uses: bloom-marketing-co/.github/.github/workflows/ci.yml@v1
     with:
       postgres: true
-      setup-command: npm run db:migrate && npm run db:check-drift
+      setup-command: pnpm run db:migrate && pnpm run db:check-drift
