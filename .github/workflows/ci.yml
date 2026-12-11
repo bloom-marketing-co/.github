@@ -13,6 +13,10 @@ name: CI (reusable)
 #
 # Required check name in branch protection: "ci / Validate" (caller job id
 # `ci`, this job's name `Validate`).
+#
+# npm or pnpm: decided by the lockfile the project commits (pnpm-lock.yaml
+# means pnpm, anything else npm). Inputs left at `auto` follow that choice; an
+# input the caller sets is used exactly as written.
 
 on:
   workflow_call:
@@ -26,30 +30,38 @@ on:
         type: boolean
         default: false
       cache:
-        description: Package manager cache for actions/setup-node (npm, pnpm, yarn), or empty for none.
+        description: >-
+          Package manager cache for actions/setup-node (npm, pnpm, yarn), empty
+          for none, or `auto`: npm for npm projects; for pnpm projects, pnpm on
+          GitHub-hosted runners and none on self-hosted ones, where the pnpm
+          store stays on the machine. Leave pnpm projects at `auto`: an explicit
+          `pnpm` on a self-hosted runner would upload that whole shared store.
         type: string
-        default: npm
+        default: auto
       install-command:
+        description: >-
+          `auto` runs `npm ci --no-audit --no-fund`, or
+          `pnpm install --frozen-lockfile` when the project has a pnpm-lock.yaml.
         type: string
-        default: npm ci --no-audit --no-fund
+        default: auto
       setup-command:
         description: Runs after install with DATABASE_URL set, e.g. `npx prisma migrate deploy`. Empty to skip.
         type: string
         default: ""
       typecheck-command:
-        description: Empty to skip.
+        description: Empty to skip. `auto` runs the `typecheck` script with the project's package manager.
         type: string
-        default: npm run typecheck
+        default: auto
       test-command:
-        description: Empty to skip.
+        description: Empty to skip. `auto` runs the `test` script with the project's package manager.
         type: string
-        default: npm test
+        default: auto
       build-command:
-        description: Empty to skip.
+        description: Empty to skip. `auto` runs the `build` script with the project's package manager.
         type: string
-        default: npm run build
+        default: auto
       quick-command:
-        description: Cheap checks for drafts and docs-only PRs. Runs without installing dependencies. Empty to skip.
+        description: Cheap checks for drafts and docs-only PRs. Runs without installing dependencies, and without pnpm (only node and npm are present). Empty to skip.
         type: string
         default: ""
       next-cache:
@@ -159,12 +171,57 @@ jobs:
           exit 1
 
       # ---- Full verification.
+      # The committed lockfile names the package manager. Existing npm projects
+      # get exactly the commands they always had.
+      - name: Detect package manager
+        id: pm
+        if: ${{ steps.policy.outputs.mode == 'full' }}
+        env:
+          CACHE: ${{ inputs.cache }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pm=pnpm
+            install='pnpm install --frozen-lockfile'
+            if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
+              auto_cache=pnpm
+            else
+              # Self-hosted runners keep one pnpm store in the runner's home
+              # folder: packages download once and are hard-linked into each
+              # job. (Left alone, the store would sit in the job's temp folder
+              # next to pnpm and be thrown away.) A GitHub cache of it would
+              # only add an upload and a download.
+              auto_cache=''
+              echo "pnpm_config_store_dir=$HOME/.local/share/pnpm/store" >> "$GITHUB_ENV"
+            fi
+          else
+            pm=npm
+            install='npm ci --no-audit --no-fund'
+            auto_cache=npm
+          fi
+          if [ "$CACHE" = auto ]; then cache=$auto_cache; else cache=$CACHE; fi
+          {
+            echo "pm=$pm"
+            echo "install=$install"
+            echo "cache=$cache"
+          } >> "$GITHUB_OUTPUT"
+          echo "Package manager: $pm (setup-node cache: ${cache:-none})"
+
+      # pnpm projects only. The version comes from "packageManager" in the
+      # project's package.json. pnpm goes into this job's own temp folder: the
+      # netcup runners share one home directory and have no sudo.
+      - name: Set up pnpm
+        if: ${{ steps.pm.outputs.pm == 'pnpm' }}
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          dest: ${{ runner.temp }}/setup-pnpm
+
       - name: Set up Node
         if: ${{ steps.policy.outputs.mode == 'full' }}
         uses: actions/setup-node@v7
         with:
           node-version: ${{ inputs.node-version }}
-          cache: ${{ inputs.cache }}
+          cache: ${{ steps.pm.outputs.cache }}
 
       - name: Point DATABASE_URL at this job's PostgreSQL 18
         if: ${{ steps.policy.outputs.mode == 'full' && inputs.postgres }}
@@ -174,7 +231,7 @@ jobs:
       - name: Install dependencies
         id: install
         if: ${{ steps.policy.outputs.mode == 'full' }}
-        run: ${{ inputs.install-command }}
+        run: ${{ inputs.install-command == 'auto' && steps.pm.outputs.install || inputs.install-command }}
 
       # Each check below runs even if an earlier one failed, so one run reports
       # every failure. Only a failed install skips them.
@@ -184,11 +241,11 @@ jobs:
 
       - name: Typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' && inputs.typecheck-command != '' }}
-        run: ${{ inputs.typecheck-command }}
+        run: ${{ inputs.typecheck-command == 'auto' && format('{0} run typecheck', steps.pm.outputs.pm) || inputs.typecheck-command }}
 
       - name: Test
         if: ${{ !cancelled() && steps.install.outcome == 'success' && inputs.test-command != '' }}
-        run: ${{ inputs.test-command }}
+        run: ${{ inputs.test-command == 'auto' && format('{0} test', steps.pm.outputs.pm) || inputs.test-command }}
 
       # Next's incremental build cache; a cold cache only costs the old time.
       - name: Restore Next.js build cache
@@ -196,10 +253,10 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .next/cache
-          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('app/**', 'src/**', 'components/**', 'lib/**', 'next.config.*') }}
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json', 'pnpm-lock.yaml') }}-${{ hashFiles('app/**', 'src/**', 'components/**', 'lib/**', 'next.config.*') }}
           restore-keys: |
-            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json', 'pnpm-lock.yaml') }}-
 
       - name: Build
         if: ${{ !cancelled() && steps.install.outcome == 'success' && inputs.build-command != '' }}
-        run: ${{ inputs.build-command }}
+        run: ${{ inputs.build-command == 'auto' && format('{0} run build', steps.pm.outputs.pm) || inputs.build-command }}

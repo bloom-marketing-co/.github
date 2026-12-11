@@ -14,8 +14,9 @@ apply to every agent (Claude, Codex) and every human.
    your pushes; every push to a ready PR re-runs everything.
 3. **Run the pre-push hook; never skip it.** `lefthook` runs the typecheck and
    fast unit tests before each push. Do not use `git push --no-verify` and do
-   not set `LEFTHOOK=0`. If the hook is missing, run `npx lefthook install`
-   (and `git config --unset core.hooksPath` if an old tool set it).
+   not set `LEFTHOOK=0`. If the hook is missing, run `pnpm exec lefthook install`
+   (`npx lefthook install` in a project still on npm), and
+   `git config --unset core.hooksPath` if an old tool set it.
 4. **Do not edit the shared workflow from a project.** The project's
    `.github/workflows/ci.yml` only calls
    `bloom-marketing-co/.github/.github/workflows/ci.yml@v1`. Change inputs
