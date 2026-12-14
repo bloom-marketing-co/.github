@@ -4,12 +4,14 @@ name: CI (reusable)
 # short .github/workflows/ci.yml (see templates/ci-caller.yml).
 #
 # Budget: ONE job per run. Drafts and documentation-only PRs skip the install
-# and the database entirely. Pull requests run on the free self-hosted netcup
-# runners; the weekly main backstop and manual runs use GitHub-hosted runners
-# so a dead netcup box never blocks a merge. Do not split this into parallel
-# jobs: every extra job pays its own checkout, install and per-minute rounding
-# on hosted runners, and holds one of only four netcup runners shared by every
-# repo in the org. State the billed-minutes cost in the PR if you must.
+# and the database entirely. Pull requests, pushes and the weekly main backstop
+# run on the free self-hosted netcup runners. Only a manual run
+# (workflow_dispatch) uses a GitHub-hosted runner: the escape hatch when netcup
+# is down. The org's GitHub-hosted budget is $0 since 10 Dec 2026, so a hosted
+# job in a private repo fails before it starts until that budget is raised. Do
+# not split this into parallel jobs: every extra job pays its own checkout,
+# install and per-minute rounding, and holds one of only four netcup runners
+# shared by every repo in the org. State the cost in the PR if you must.
 #
 # Required check name in branch protection: "ci / Validate" (caller job id
 # `ci`, this job's name `Validate`).
@@ -78,7 +80,7 @@ permissions:
 jobs:
   validate:
     name: Validate
-    runs-on: ${{ github.event_name == 'pull_request' && 'self-hosted' || 'ubuntu-latest' }}
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'ubuntu-latest' || 'self-hosted' }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     # A new push to a pull request cancels the run for the older commit.
     concurrency:
