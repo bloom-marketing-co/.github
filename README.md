@@ -72,10 +72,12 @@ What it does, and why:
   rounding, and hold one of four netcup runners shared by the whole org. In
   October 2026 a 12-job split cost $80 in overage. Changing this needs a
   stated minute cost.
-- **Pull requests run on the netcup runners** (free);
-  the weekly Sunday main backstop and manual runs use GitHub-hosted runners, so
-  a dead netcup box never blocks a merge:
-  `runs-on: ${{ github.event_name == 'pull_request' && 'self-hosted' || 'ubuntu-latest' }}`.
+- **Everything runs on the netcup runners** (free): pull requests, pushes
+  and the weekly Sunday main backstop. Only a manual run (`workflow_dispatch`)
+  uses a GitHub-hosted runner, as the escape hatch when netcup is down. The
+  org's hosted budget is $0 since 10 Dec 2026, so that hatch only works in a
+  private repo once the budget is raised:
+  `runs-on: ${{ github.event_name == 'workflow_dispatch' && 'ubuntu-latest' || 'self-hosted' }}`.
 - **Drafts are cheap.** A draft gets `git diff --check` and `quick-command`
   only, then `Validate` fails on purpose ("Mark this PR ready for review"), so
   untested code can never merge. Marking it ready runs everything.
